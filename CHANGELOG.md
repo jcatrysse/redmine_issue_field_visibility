@@ -8,6 +8,8 @@
   in projects where estimated time is not hidden
 * The spent time list, its CSV export and its report leave out the category and
   the target version of an issue where they are hidden
+* The activity page, its Atom feed and the search results leave out a hidden
+  description; the search uses the description only where it is not hidden
 
 == 1.2.0 2026-10-06
 

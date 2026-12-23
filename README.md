@@ -9,9 +9,10 @@ Hiding the estimated time also hides the total and remaining estimated time.
 
 A hidden field is left out of the issue page and forms, the issue list
 (columns, filters, totals, CSV), the spent time list (columns, filters, CSV,
-report), the history, the issue PDF and Atom feed, the version page, issue mails (attributes, the `X-Redmine-Issue-Assignee`
-header and the description), REST API responses and, on Redmine 7, webhook
-payloads (rendered for the webhook owner). In lists and exports over several
+report), the activity and the search results, the history, the issue PDF and
+Atom feed, the version page, issue mails (attributes, the
+`X-Redmine-Issue-Assignee` header and the description), REST API responses and,
+on Redmine 7, webhook payloads (rendered for the webhook owner). In lists and exports over several
 projects this is decided per issue, by the roles in its project, and the totals
 of estimated time count only issues whose estimated time is not hidden.
 Redmine's own calculations (parent dates, done ratio) keep using the real

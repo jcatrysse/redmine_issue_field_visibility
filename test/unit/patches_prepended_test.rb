@@ -12,6 +12,7 @@ class PatchesPrependedTest < ActiveSupport::TestCase
   PATCHES = {
     ApplicationController => [RedmineIssueFieldVisibility::Patches::ApplicationControllerPatch, %i(render_to_body)],
     Issue => [RedmineIssueFieldVisibility::Patches::IssuePatch,
+              [:event_description] +
               %i(disabled_core_fields total_estimated_hours estimated_remaining_hours webhook_payload
                  assigned_to assigned_to_id description estimated_hours start_date priority)],
     IssueQuery => [RedmineIssueFieldVisibility::Patches::IssueQueryPatch,

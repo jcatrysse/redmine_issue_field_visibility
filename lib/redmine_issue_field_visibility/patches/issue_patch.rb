@@ -65,6 +65,11 @@ module RedmineIssueFieldVisibility
         @shown_total_estimated_hours[User.current.id] ||= shown.sum(:estimated_hours)
       end
 
+      # Activity page and feed, search results.
+      def event_description
+        super unless hidden_core_field?('description')
+      end
+
       def estimated_remaining_hours
         super unless hidden_core_field_value?('estimated_hours')
       end
@@ -90,8 +95,22 @@ module RedmineIssueFieldVisibility
           super(part, &block)
         end
       end
+
+      module ClassMethods
+        private
+
+        # Searches the description only in projects where it is not hidden, like
+        # Redmine does for custom fields.
+        def search_token_match_statement(column, *args)
+          return super unless column == "#{table_name}.description"
+
+          visible = RedmineIssueFieldVisibility.visibility_by_project_condition('description')
+          visible ? "(#{super} AND #{visible})" : super
+        end
+      end
     end
   end
 end
 
 Issue.prepend(RedmineIssueFieldVisibility::Patches::IssuePatch)
+Issue.singleton_class.prepend(RedmineIssueFieldVisibility::Patches::IssuePatch::ClassMethods)
