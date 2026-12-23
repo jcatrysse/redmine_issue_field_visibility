@@ -6,6 +6,8 @@
 * Totals of the estimated and estimated remaining time in an issue list and its
   PDF, and the total estimated time of an issue with subtasks, count only issues
   in projects where estimated time is not hidden
+* The spent time list, its CSV export and its report leave out the category and
+  the target version of an issue where they are hidden
 
 == 1.2.0 2026-10-06
 
