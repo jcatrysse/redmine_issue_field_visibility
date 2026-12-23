@@ -31,6 +31,17 @@ class PatchesPrependedTest < ActiveSupport::TestCase
     Version => [RedmineIssueFieldVisibility::Patches::VersionPatch, %i(estimated_hours estimated_remaining_hours visible_fixed_issues)],
   }
 
+  if Redmine::Plugin.installed?(:redmine_agile)
+    RedmineIssueFieldVisibility::Patches::AgilePatch::PATCHES.each do |name, patches|
+      # not every edition of redmine_agile has all of them
+      next unless (base = name.safe_constantize)
+
+      test "the agile patches are prepended to #{name}" do
+        patches.each { |patch| assert_operator base.ancestors.index(patch), :<, base.ancestors.index(base) }
+      end
+    end
+  end
+
   PATCHES.each do |base, (patch, methods)|
     test "#{patch.name.demodulize} is prepended to #{base}" do
       ancestors = base.ancestors

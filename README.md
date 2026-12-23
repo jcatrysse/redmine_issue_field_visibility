@@ -23,6 +23,9 @@ treats them as issues without a value.
 Redmine's own calculations (parent dates, done ratio) keep using the real
 values.
 
+Where the redmine_agile plugin is installed, its boards, version planning and
+charts follow the same rules. Neither plugin is required.
+
 Development of this plugin has been sponsored by
 [SDZeCOM GmbH & Co. KG](http://www.sdzecom.de).
 
