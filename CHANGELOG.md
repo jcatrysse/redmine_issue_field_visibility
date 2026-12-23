@@ -18,6 +18,8 @@
   value
 * Quoting an issue is refused where its description is hidden, and so is the diff
   of the change of a hidden field; quoting a note stays possible
+* The issue report of a project (and its details and CSV) does not count issues by
+  a hidden field, and leaves out the issues of subprojects where it is hidden
 
 == 1.2.0 2026-10-06
 

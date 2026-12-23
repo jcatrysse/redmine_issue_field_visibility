@@ -24,6 +24,7 @@ class PatchesPrependedTest < ActiveSupport::TestCase
     Mailer => [RedmineIssueFieldVisibility::Patches::MailerPatch, %i(issue_add issue_edit)],
     QueriesHelper => [RedmineIssueFieldVisibility::Patches::QueriesHelperPatch, [:column_content, :csv_content]],
     Redmine::Helpers::TimeReport => [RedmineIssueFieldVisibility::Patches::TimeReportPatch, [:load_available_criteria]],
+    ReportsController => [RedmineIssueFieldVisibility::Patches::ReportsControllerPatch, [:render_to_body, :issue_report_details_to_csv]],
     TimeEntryQuery => [RedmineIssueFieldVisibility::Patches::TimeEntryQueryPatch,
                        [:initialize_available_filters, :available_columns, :sortable_columns,
                         :sql_for_issue_category_id_field, :sql_for_issue_fixed_version_id_field]],

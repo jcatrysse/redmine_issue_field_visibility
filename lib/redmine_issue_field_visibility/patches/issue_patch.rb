@@ -97,6 +97,15 @@ module RedmineIssueFieldVisibility
       end
 
       module ClassMethods
+        # The issue report of a project. Leaves out the issues of the projects
+        # where the field it counts by is hidden.
+        def count_and_group_by(options)
+          field = reflect_on_association(options[:association]).foreign_key
+          return super unless RedmineIssueFieldVisibility::HIDEABLE_CORE_FIELDS.include?(field)
+
+          RedmineIssueFieldVisibility.without_hidden_issues(all, field).scoping { super }
+        end
+
         private
 
         # Searches the description only in projects where it is not hidden, like

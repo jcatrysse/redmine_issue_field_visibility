@@ -29,3 +29,4 @@ require File.dirname(__FILE__) + '/lib/redmine_issue_field_visibility/patches/ap
 require File.dirname(__FILE__) + '/lib/redmine_issue_field_visibility/patches/mailer_patch'
 require File.dirname(__FILE__) + '/lib/redmine_issue_field_visibility/patches/projects_controller_patch'
 require File.dirname(__FILE__) + '/lib/redmine_issue_field_visibility/patches/journals_controller_patch'
+require File.dirname(__FILE__) + '/lib/redmine_issue_field_visibility/patches/reports_controller_patch'
