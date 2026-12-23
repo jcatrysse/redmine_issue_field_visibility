@@ -34,10 +34,20 @@ module RedmineIssueFieldVisibility
       # Leaves out the issues whose group is hidden, like Redmine does when
       # grouping by a custom field.
       def statement
-        column = group_by_column
-        field = RedmineIssueFieldVisibility::HIDEABLE_CORE_FIELDS.detect { |name| name.delete_suffix('_id') == column.name.to_s } if column
+        field = hideable_field(group_by_column.name) if group_by_column
         visible = RedmineIssueFieldVisibility.visibility_by_project_condition(field) if field
         [super, visible].compact_blank.join(' AND ').presence
+      end
+
+      def sortable_columns
+        super.to_h do |name, sortable|
+          if name == 'total_estimated_hours'
+            sortable = limit_total_estimated_hours_sort(sortable)
+          elsif (field = hideable_field(name))
+            sortable = RedmineIssueFieldVisibility.limit_sort(sortable, field)
+          end
+          [name, sortable]
+        end
       end
 
       def available_columns
@@ -73,6 +83,20 @@ module RedmineIssueFieldVisibility
       end
 
       private
+
+      def hideable_field(column)
+        return 'estimated_hours' if column.to_s == 'estimated_remaining_hours'
+
+        RedmineIssueFieldVisibility::HIDEABLE_CORE_FIELDS.detect { |field| field.delete_suffix('_id') == column.to_s }
+      end
+
+      # The total runs over the subtasks, the issue itself included: each of them
+      # counts only where estimated time is not hidden, like in the column.
+      def limit_total_estimated_hours_sort(sortable)
+        visible = RedmineIssueFieldVisibility.visibility_by_project_condition('estimated_hours', User.current, 'subtasks.project_id')
+        limited = visible ? sortable.sub(' WHERE ', " WHERE #{visible} AND ") : sortable
+        RedmineIssueFieldVisibility.limit_sort(limited, 'estimated_hours')
+      end
 
       # The filters on the custom fields of the assignee and the target version
       # depend on those fields too.

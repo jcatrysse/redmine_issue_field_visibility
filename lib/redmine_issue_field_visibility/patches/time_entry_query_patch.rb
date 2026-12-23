@@ -6,6 +6,8 @@ module RedmineIssueFieldVisibility
   module Patches
     # Prepended, see ApplicationControllerPatch.
     module TimeEntryQueryPatch
+      SORTABLE_FIELDS = { 'issue.category' => 'category_id', 'issue.fixed_version' => 'fixed_version_id' }.freeze
+
       def initialize_available_filters
         super
 
@@ -27,6 +29,14 @@ module RedmineIssueFieldVisibility
 
       def sql_for_issue_fixed_version_id_field(field, operator, value)
         RedmineIssueFieldVisibility.limit_filter(super, operator, 'fixed_version_id', "#{TimeEntry.table_name}.project_id")
+      end
+
+      def sortable_columns
+        super.to_h do |name, sortable|
+          field = SORTABLE_FIELDS[name]
+          sortable = RedmineIssueFieldVisibility.limit_sort(sortable, field, "#{TimeEntry.table_name}.project_id") if field
+          [name, sortable]
+        end
       end
 
       private

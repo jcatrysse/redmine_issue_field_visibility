@@ -14,6 +14,8 @@
   the spent time list, treats the issues it is hidden for like Redmine treats a
   custom field that is not visible: a group leaves them out, a filter only
   returns them for "is not"
+* Sorting by a hidden field in both lists treats those issues as issues without a
+  value
 
 == 1.2.0 2026-10-06
 

@@ -92,4 +92,16 @@ module RedmineIssueFieldVisibility
 
     operator == '!' ? "(NOT (#{visible}) OR (#{sql}))" : "((#{visible}) AND (#{sql}))"
   end
+
+  # The same for the SQL a query sorts by: an issue whose field is hidden sorts
+  # as an issue without a value.
+  def self.limit_sort(sortable, field, project_key = "#{Issue.table_name}.project_id")
+    visible = visibility_by_project_condition(field, User.current, project_key)
+    return sortable if sortable.blank? || visible.nil?
+
+    Array(sortable).map do |sql|
+      order = sql[/ (asc|desc)\z/i].to_s
+      "CASE WHEN #{visible} THEN #{sql.delete_suffix(order)} END#{order}"
+    end
+  end
 end

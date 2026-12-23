@@ -16,7 +16,8 @@ on Redmine 7, webhook payloads (rendered for the webhook owner). In lists and ex
 projects this is decided per issue, by the roles in its project, and the totals
 of estimated time count only issues whose estimated time is not hidden. A
 filter on a hidden field returns the issues it is hidden for only with "is
-not", whatever the value is, and grouping by it leaves them out.
+not", whatever the value is, grouping by it leaves them out, and sorting by it
+treats them as issues without a value.
 Redmine's own calculations (parent dates, done ratio) keep using the real
 values.
 

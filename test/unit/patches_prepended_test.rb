@@ -16,7 +16,7 @@ class PatchesPrependedTest < ActiveSupport::TestCase
               %i(disabled_core_fields total_estimated_hours estimated_remaining_hours webhook_payload
                  assigned_to assigned_to_id description estimated_hours start_date priority)],
     IssueQuery => [RedmineIssueFieldVisibility::Patches::IssueQueryPatch,
-                   [:initialize_available_filters, :available_columns, :statement, :sql_for_custom_field,
+                   [:initialize_available_filters, :available_columns, :sortable_columns, :statement, :sql_for_custom_field,
                     :sql_for_assigned_to_id_field, :sql_for_member_of_group_field,
                     :total_for_estimated_hours, :total_for_estimated_remaining_hours]],
     IssuesHelper => [RedmineIssueFieldVisibility::Patches::IssuesHelperPatch, %i(email_issue_attributes)],
@@ -25,7 +25,7 @@ class PatchesPrependedTest < ActiveSupport::TestCase
     QueriesHelper => [RedmineIssueFieldVisibility::Patches::QueriesHelperPatch, [:column_content, :csv_content]],
     Redmine::Helpers::TimeReport => [RedmineIssueFieldVisibility::Patches::TimeReportPatch, [:load_available_criteria]],
     TimeEntryQuery => [RedmineIssueFieldVisibility::Patches::TimeEntryQueryPatch,
-                       [:initialize_available_filters, :available_columns,
+                       [:initialize_available_filters, :available_columns, :sortable_columns,
                         :sql_for_issue_category_id_field, :sql_for_issue_fixed_version_id_field]],
     Version => [RedmineIssueFieldVisibility::Patches::VersionPatch, %i(estimated_hours estimated_remaining_hours visible_fixed_issues)],
   }
