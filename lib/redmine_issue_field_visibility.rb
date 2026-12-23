@@ -52,4 +52,27 @@ module RedmineIssueFieldVisibility
       []
     end
   end
+
+  # The issues of the scope in projects where the field is not hidden for the
+  # user, for sums over several projects. Decides per role, not per project:
+  # a project hides what every role of the user in it hides.
+  def self.without_hidden_issues(scope, field, user = User.current)
+    return scope if user.admin?
+
+    fields_by_role = Setting.plugin_redmine_issue_field_visibility['hiddenfields'] || {}
+    hides = lambda do |role|
+      fields = fields_by_role[role.id.to_s]
+      fields.present? && fields[field].to_s == '1'
+    end
+    projects_by_role = user.project_ids_by_role
+    shown = projects_by_role.reject { |role, _| hides.call(role) }.values.flatten
+
+    # every other project gives the user the builtin role
+    if hides.call(user.builtin_role)
+      scope.where(project_id: shown)
+    else
+      hidden = projects_by_role.values.flatten - shown
+      hidden.any? ? scope.where.not(project_id: hidden) : scope
+    end
+  end
 end

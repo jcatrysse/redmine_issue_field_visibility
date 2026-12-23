@@ -23,6 +23,7 @@ module RedmineIssueFieldVisibility
       end
 
       def hidden_core_field?(name)
+        name = 'estimated_hours' if %w(total_estimated_hours estimated_remaining_hours).include?(name.to_s)
         hidden_core_fields.include?(name.to_s) or
           hidden_core_fields.include?("#{name}_id")
       end
@@ -49,8 +50,19 @@ module RedmineIssueFieldVisibility
         RedmineIssueFieldVisibility.hide_values? && hidden_core_fields.include?(field)
       end
 
+      # Leaves out the subtasks in projects where estimated time is hidden. Kept
+      # per user, apart from the total core remembers.
       def total_estimated_hours
-        super unless hidden_core_field_value?('estimated_hours')
+        return super unless RedmineIssueFieldVisibility.hide_values?
+        return if hidden_core_field_value?('estimated_hours')
+        return super if leaf?
+
+        subtasks = self_and_descendants.visible
+        shown = RedmineIssueFieldVisibility.without_hidden_issues(subtasks, 'estimated_hours')
+        return super if shown.equal?(subtasks)
+
+        @shown_total_estimated_hours ||= {}
+        @shown_total_estimated_hours[User.current.id] ||= shown.sum(:estimated_hours)
       end
 
       def estimated_remaining_hours

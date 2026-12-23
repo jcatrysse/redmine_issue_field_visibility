@@ -20,6 +20,16 @@ module RedmineIssueFieldVisibility
           end
       end
 
+      # The totals leave out the issues of projects where estimated time is
+      # hidden for the user, like the rows of the list.
+      def total_for_estimated_hours(scope)
+        super(RedmineIssueFieldVisibility.without_hidden_issues(scope, 'estimated_hours'))
+      end
+
+      def total_for_estimated_remaining_hours(scope)
+        super(RedmineIssueFieldVisibility.without_hidden_issues(scope, 'estimated_hours'))
+      end
+
       def hidden_core_fields
         @hidden_core_fields ||= begin
                                   fields = RedmineIssueFieldVisibility.hidden_core_fields(

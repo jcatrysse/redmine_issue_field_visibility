@@ -1,3 +1,12 @@
+== Unreleased
+
+* The CSV export of an issue list leaves out the hidden fields per issue, by the
+  role in the issue's project, like the list itself, its PDF and its Atom feed;
+  the total estimated time and estimated remaining time columns included
+* Totals of the estimated and estimated remaining time in an issue list and its
+  PDF, and the total estimated time of an issue with subtasks, count only issues
+  in projects where estimated time is not hidden
+
 == 1.2.0 2026-10-06
 
 * Redmine 7 (Rails 8.1) support; still runs on Redmine 5.1

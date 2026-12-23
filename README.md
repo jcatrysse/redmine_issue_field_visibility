@@ -11,8 +11,11 @@ A hidden field is left out of the issue page and forms, the issue list
 (columns, filters, totals, CSV), the history, the issue PDF and Atom feed,
 the version page, issue mails (attributes, the `X-Redmine-Issue-Assignee`
 header and the description), REST API responses and, on Redmine 7, webhook
-payloads (rendered for the webhook owner). Redmine's own calculations (parent
-dates, done ratio, totals) keep using the real values.
+payloads (rendered for the webhook owner). In lists and exports over several
+projects this is decided per issue, by the roles in its project, and the totals
+of estimated time count only issues whose estimated time is not hidden.
+Redmine's own calculations (parent dates, done ratio) keep using the real
+values.
 
 Development of this plugin has been sponsored by
 [SDZeCOM GmbH & Co. KG](http://www.sdzecom.de).

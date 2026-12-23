@@ -14,11 +14,13 @@ class PatchesPrependedTest < ActiveSupport::TestCase
     Issue => [RedmineIssueFieldVisibility::Patches::IssuePatch,
               %i(disabled_core_fields total_estimated_hours estimated_remaining_hours webhook_payload
                  assigned_to assigned_to_id description estimated_hours start_date priority)],
-    IssueQuery => [RedmineIssueFieldVisibility::Patches::IssueQueryPatch, %i(initialize_available_filters available_columns)],
+    IssueQuery => [RedmineIssueFieldVisibility::Patches::IssueQueryPatch,
+                   [:initialize_available_filters, :available_columns,
+                    :total_for_estimated_hours, :total_for_estimated_remaining_hours]],
     IssuesHelper => [RedmineIssueFieldVisibility::Patches::IssuesHelperPatch, %i(email_issue_attributes)],
     Journal => [RedmineIssueFieldVisibility::Patches::JournalPatch, %i(visible_details)],
     Mailer => [RedmineIssueFieldVisibility::Patches::MailerPatch, %i(issue_add issue_edit)],
-    QueriesHelper => [RedmineIssueFieldVisibility::Patches::QueriesHelperPatch, %i(column_content)],
+    QueriesHelper => [RedmineIssueFieldVisibility::Patches::QueriesHelperPatch, [:column_content, :csv_content]],
     Version => [RedmineIssueFieldVisibility::Patches::VersionPatch, %i(estimated_hours estimated_remaining_hours visible_fixed_issues)],
   }
 

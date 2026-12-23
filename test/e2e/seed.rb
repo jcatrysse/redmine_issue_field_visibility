@@ -47,3 +47,68 @@ end
 
 puts "Plugin seed: #{role.name} hides #{hidden.join(' ')}; issue ##{issue.id} " \
      "#{issue.reload.estimated_hours} h, category #{category.name}"
+
+# Users with a role per project (issue-exports.mjs): mixed and mixed-nl are
+# Reporter in e2e-first and see every field in e2e-second.
+first, second = %w(first second).map do |name|
+  prj = Project.find_by(identifier: "e2e-#{name}") || Project.new(identifier: "e2e-#{name}", name: "E2E #{name} project")
+  prj.enabled_module_names = project.enabled_module_names
+  prj.trackers = Tracker.all.to_a.first(2)
+  prj.save!
+  prj
+end
+first_category = first.issue_categories.find_or_create_by!(name: 'E2E category')
+full = Role.find_by!(name: 'E2E full')
+Role.find_by(name: 'E2E role without members') || Role.create!(name: 'E2E role without members', permissions: [:view_issues])
+Setting.cross_project_subtasks = 'system'
+
+[%w(mixed en), %w(mixed-nl nl)].each do |login, language|
+  user = User.find_by(login: login) || User.new(login: login, firstname: login.capitalize, lastname: 'E2E', mail: "#{login}@example.net")
+  user.language = language
+  user.password = user.password_confirmation = ENV.fetch('RMP_USER_PASSWORD', ENV.fetch('RMP_ADMIN_PASSWORD', 'Redmine7Test!'))
+  user.save!(validate: false)
+  [[first, role], [second, full]].each do |prj, member_role|
+    Member.create!(principal: user, project: prj, roles: [member_role]) unless Member.exists?(user_id: user.id, project_id: prj.id)
+  end
+end
+
+leaver = User.find_by(login: 'leaver') || User.new(login: 'leaver', firstname: 'Leaver', lastname: 'E2E', mail: 'leaver@example.net')
+leaver.status = User::STATUS_LOCKED
+leaver.save!(validate: false)
+
+export_issue = lambda do |prj, subject, columns|
+  issue = Issue.find_by(project_id: prj.id, subject: subject) ||
+          Issue.create!(project: prj, tracker: prj.trackers.first, subject: subject, author: admin,
+                        priority: IssuePriority.first)
+  issue.reload.update_columns(columns) # plugins may have changed lock_version
+  issue
+end
+urgent = IssuePriority.active.last.id
+export_issue.call(first, 'E2E export hidden', estimated_hours: 12.5, assigned_to_id: leaver.id, category_id: first_category.id,
+                                              due_date: '2031-05-17', priority_id: urgent, description: 'Hidden export text.')
+export_issue.call(second, "E2E export visible #{'with a long subject ' * 8}".strip,
+                  estimated_hours: 3.25, assigned_to_id: manager.id, due_date: '2031-06-18', description: 'Visible export text.')
+parent = export_issue.call(second, 'E2E export parent', estimated_hours: 2)
+child = export_issue.call(first, 'E2E export subtask', estimated_hours: 40)
+Issue.find(child.id).update!(parent_issue_id: parent.id) if child.reload.parent_id != parent.id
+
+export_columns = %w(id project subject assigned_to category due_date estimated_hours estimated_remaining_hours total_estimated_hours)
+[['E2E exports', 'E2E export'], ['E2E exports without issues', 'No such subject']].each do |name, subject|
+  query = IssueQuery.find_by(name: name) || IssueQuery.new(name: name)
+  query.attributes = { user: admin, visibility: Query::VISIBILITY_PUBLIC, project: nil, group_by: 'project',
+                       filters: { 'subject' => { operator: '~', values: [subject] } },
+                       column_names: export_columns, sort_criteria: [%w(id asc)] }
+  query.totalable_names = %w(estimated_hours estimated_remaining_hours)
+  query.save!
+end
+
+if defined?(IssueTodoList) && project.module_enabled?(:issue_todo_lists)
+  list = IssueTodoList.find_by(title: 'E2E exports') ||
+         IssueTodoList.create!(project: second, title: 'E2E exports', created_by: admin)
+  list.update!(included_columns: export_columns)
+  Issue.where('subject LIKE ?', 'E2E export%').order(:id).each_with_index do |issue, index|
+    next if list.issue_todo_list_items.exists?(issue_id: issue.id)
+
+    IssueTodoListItem.create!(issue_todo_list: list, issue: issue, position: index + 1)
+  end
+end
