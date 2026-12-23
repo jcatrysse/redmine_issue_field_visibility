@@ -92,6 +92,18 @@ parent = export_issue.call(second, 'E2E export parent', estimated_hours: 2)
 child = export_issue.call(first, 'E2E export subtask', estimated_hours: 40)
 Issue.find(child.id).update!(parent_issue_id: parent.id) if child.reload.parent_id != parent.id
 
+# spent time for hidden-values.mjs, the last entry without an issue
+second_category = second.issue_categories.find_or_create_by!(name: 'E2E second category')
+Issue.where(project_id: second.id).where('subject LIKE ?', 'E2E export visible%').update_all(category_id: second_category.id)
+hidden_issue = Issue.find_by!(project_id: first.id, subject: 'E2E export hidden')
+visible_issue = Issue.where(project_id: second.id).find_by!('subject LIKE ?', 'E2E export visible%')
+[[first, hidden_issue, 2], [second, visible_issue, 5], [first, nil, 1]].each do |prj, issue, hours|
+  next if TimeEntry.exists?(project_id: prj.id, issue_id: issue&.id, comments: 'E2E values')
+
+  TimeEntry.create!(project: prj, issue: issue, user: manager, author: manager, hours: hours, spent_on: Date.today,
+                    comments: 'E2E values', activity: TimeEntryActivity.default || TimeEntryActivity.first)
+end
+
 export_columns = %w(id project subject assigned_to category due_date estimated_hours estimated_remaining_hours total_estimated_hours)
 [['E2E exports', 'E2E export'], ['E2E exports without issues', 'No such subject']].each do |name, subject|
   query = IssueQuery.find_by(name: name) || IssueQuery.new(name: name)
