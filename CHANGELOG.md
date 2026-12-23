@@ -16,6 +16,8 @@
   returns them for "is not"
 * Sorting by a hidden field in both lists treats those issues as issues without a
   value
+* Quoting an issue is refused where its description is hidden, and so is the diff
+  of the change of a hidden field; quoting a note stays possible
 
 == 1.2.0 2026-10-06
 
