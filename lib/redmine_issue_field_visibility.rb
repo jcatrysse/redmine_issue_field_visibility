@@ -82,4 +82,14 @@ module RedmineIssueFieldVisibility
       "#{project_key} NOT IN (#{hidden.join(',')})" if hidden.any?
     end
   end
+
+  # Limits the SQL of a query filter on the field, like Redmine does for a
+  # custom field the user may not see: an issue whose field is hidden matches
+  # "is not" and nothing else, whatever its value is.
+  def self.limit_filter(sql, operator, field, project_key = "#{Issue.table_name}.project_id")
+    visible = visibility_by_project_condition(field, User.current, project_key)
+    return sql if sql.blank? || visible.nil?
+
+    operator == '!' ? "(NOT (#{visible}) OR (#{sql}))" : "((#{visible}) AND (#{sql}))"
+  end
 end

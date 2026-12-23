@@ -10,6 +10,10 @@
   the target version of an issue where they are hidden
 * The activity page, its Atom feed and the search results leave out a hidden
   description; the search uses the description only where it is not hidden
+* A filter or a group on a hidden field in an issue list, and a filter on it in
+  the spent time list, treats the issues it is hidden for like Redmine treats a
+  custom field that is not visible: a group leaves them out, a filter only
+  returns them for "is not"
 
 == 1.2.0 2026-10-06
 

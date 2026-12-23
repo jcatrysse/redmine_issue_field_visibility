@@ -14,7 +14,9 @@ Atom feed, the version page, issue mails (attributes, the
 `X-Redmine-Issue-Assignee` header and the description), REST API responses and,
 on Redmine 7, webhook payloads (rendered for the webhook owner). In lists and exports over several
 projects this is decided per issue, by the roles in its project, and the totals
-of estimated time count only issues whose estimated time is not hidden.
+of estimated time count only issues whose estimated time is not hidden. A
+filter on a hidden field returns the issues it is hidden for only with "is
+not", whatever the value is, and grouping by it leaves them out.
 Redmine's own calculations (parent dates, done ratio) keep using the real
 values.
 

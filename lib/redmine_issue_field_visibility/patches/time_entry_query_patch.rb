@@ -21,6 +21,14 @@ module RedmineIssueFieldVisibility
         @available_columns = super.reject { |column| hidden.include?(column.name.to_s) }
       end
 
+      def sql_for_issue_category_id_field(field, operator, value)
+        RedmineIssueFieldVisibility.limit_filter(super, operator, 'category_id', "#{TimeEntry.table_name}.project_id")
+      end
+
+      def sql_for_issue_fixed_version_id_field(field, operator, value)
+        RedmineIssueFieldVisibility.limit_filter(super, operator, 'fixed_version_id', "#{TimeEntry.table_name}.project_id")
+      end
+
       private
 
       def hidden_issue_fields
