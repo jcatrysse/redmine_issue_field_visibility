@@ -48,6 +48,9 @@ end
 puts "Plugin seed: #{role.name} hides #{hidden.join(' ')}; issue ##{issue.id} " \
      "#{issue.reload.estimated_hours} h, category #{category.name}"
 
+# the feeds hold every event of the walks
+Setting.feeds_limit = 100
+
 # Users with a role per project (issue-exports.mjs): mixed and mixed-nl are
 # Reporter in e2e-first and see every field in e2e-second.
 first, second = %w(first second).map do |name|
@@ -122,5 +125,44 @@ if defined?(IssueTodoList) && project.module_enabled?(:issue_todo_lists)
     next if list.issue_todo_list_items.exists?(issue_id: issue.id)
 
     IssueTodoListItem.create!(issue_todo_list: list, issue: issue, position: index + 1)
+  end
+end
+
+# Users with every field hidden in e2e-first and none in e2e-second, for
+# reports-and-quotes.mjs and other-plugins.mjs.
+restricted = Role.find_by(name: 'E2E restricted') || Role.new(name: 'E2E restricted')
+restricted.permissions = full.permissions
+restricted.issues_visibility = 'all'
+restricted.save!
+settings = Setting.plugin_redmine_issue_field_visibility
+every_field = RedmineIssueFieldVisibility::HIDEABLE_CORE_FIELDS.index_with { '1' }
+Setting.plugin_redmine_issue_field_visibility = settings.merge('hiddenfields' => settings['hiddenfields'].merge(restricted.id.to_s => every_field))
+# lets them move a card on the agile board and back
+steps = [IssueStatus.sorted.first, IssueStatus.sorted.second]
+Tracker.find_each do |tracker|
+  steps.permutation(2).each do |from, to|
+    [restricted, full].each { |r| WorkflowTransition.find_or_create_by!(role: r, tracker: tracker, old_status: from, new_status: to) }
+  end
+end
+[%w(restricted en), %w(restricted-nl nl)].each do |login, language|
+  user = User.find_by(login: login) || User.new(login: login, firstname: login.capitalize, lastname: 'E2E', mail: "#{login}@example.net")
+  user.language = language
+  user.password = user.password_confirmation = ENV.fetch('RMP_USER_PASSWORD', ENV.fetch('RMP_ADMIN_PASSWORD', 'Redmine7Test!'))
+  user.save!(validate: false)
+  [[first, restricted], [second, full]].each do |prj, member_role|
+    Member.create!(principal: user, project: prj, roles: [member_role]) unless Member.exists?(user_id: user.id, project_id: prj.id)
+  end
+end
+version = Version.find_by(project_id: first.id, name: 'E2E shared') ||
+          Version.create!(project: first, name: 'E2E shared', sharing: 'system')
+[[first, first_category, 'hidden'], [second, second_category, 'shown']].each do |prj, issue_category, values|
+  issue = export_issue.call(prj, "E2E fields #{values}",
+                            estimated_hours: 7.75, assigned_to_id: manager.id, category_id: issue_category.id, fixed_version_id: version.id,
+                            start_date: '2031-07-01', due_date: '2031-07-19', priority_id: urgent, description: "Quoted text, #{values}.",
+                            tracker_id: prj.trackers.detect(&:is_in_roadmap?).id)
+  issue.init_journal(manager, "Note on the #{values} fields.").save! if issue.journals.empty?
+  if Redmine::Plugin.installed?(:redmine_itil_priority)
+    prj.enable_module!(:itil_priority)
+    issue.update_columns(impact_id: 3, urgency_id: 3)
   end
 end

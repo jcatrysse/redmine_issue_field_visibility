@@ -54,6 +54,12 @@ export async function follow(link) {
   const visible = link.filter({ visible: true });
   await link.first().waitFor({ state: 'attached' });
   if (!await visible.count()) await page.click('.mobile-toggle-button');
+  // tabs that do not fit are behind the arrow at the end of the menu
+  const arrow = page.locator('#main-menu .tab-right:not(.disabled)').filter({ visible: true });
+  for (let i = 0; i < 40 && await arrow.count(); i += 1) {
+    if (await visible.first().click({ trial: true, timeout: 700 }).then(() => true, () => false)) break;
+    await arrow.click();
+  }
   await visible.first().click();
   await page.waitForLoadState('load');
 }
@@ -64,7 +70,7 @@ export async function save(action) {
 }
 
 export function csv(buffer) {
-  const text = buffer.toString('utf8').replace(/^\uFEFF/, '');
+  const text = buffer.toString('utf8').replace(/^\uFEFF/, '').replace(/\n?$/, '\n');
   const separator = /^[^\n]*;/.test(text) ? ';' : ',';
   const rows = [[]];
   let field = '', quoted = false;
