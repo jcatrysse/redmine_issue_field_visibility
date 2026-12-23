@@ -11,8 +11,9 @@ module RedmineIssueFieldVisibility
         'fixed_version.due_date' => 'fixed_version_id',
         'fixed_version.status' => 'fixed_version_id'
       ).freeze
+      ITIL_PRIORITY_FILTERS = RedmineIssueFieldVisibility::ITIL_PRIORITY_FIELDS.index_with('priority_id').freeze
 
-      FILTERS.each do |filter, hideable|
+      FILTERS.merge(ITIL_PRIORITY_FILTERS).each do |filter, hideable|
         method = "sql_for_#{filter.tr('.', '_')}_field"
         define_method(method) do |field, operator, value|
           sql =
@@ -25,10 +26,10 @@ module RedmineIssueFieldVisibility
         end
       end
 
-      def initialize_available_filters
-        super
-
-        @available_filters.delete_if { |filter, _| hidden_core_fields.include?(filtered_field(filter)) }
+      # Every filter is added here, those of plugins that patch the query later
+      # included.
+      def add_available_filter(field, options)
+        super unless hidden_core_fields.include?(filtered_field(field))
       end
 
       # Leaves out the issues whose group is hidden, like Redmine does when
@@ -86,6 +87,7 @@ module RedmineIssueFieldVisibility
 
       def hideable_field(column)
         return 'estimated_hours' if column.to_s == 'estimated_remaining_hours'
+        return 'priority_id' if ITIL_PRIORITY_FILTERS.key?(column.to_s)
 
         RedmineIssueFieldVisibility::HIDEABLE_CORE_FIELDS.detect { |field| field.delete_suffix('_id') == column.to_s }
       end
@@ -101,7 +103,7 @@ module RedmineIssueFieldVisibility
       # The filters on the custom fields of the assignee and the target version
       # depend on those fields too.
       def filtered_field(filter)
-        FILTERS[filter] || filter[/\A(assigned_to|fixed_version)\.cf_\d+\z/, 1]&.concat('_id')
+        FILTERS[filter] || ITIL_PRIORITY_FILTERS[filter] || filter[/\A(assigned_to|fixed_version)\.cf_\d+\z/, 1]&.concat('_id')
       end
 
       def sql_for_custom_field(field, operator, *args)

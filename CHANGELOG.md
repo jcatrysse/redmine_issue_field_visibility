@@ -20,6 +20,8 @@
   of the change of a hidden field; quoting a note stays possible
 * The issue report of a project (and its details and CSV) does not count issues by
   a hidden field, and leaves out the issues of subprojects where it is hidden
+* With redmine_itil_priority installed, impact and urgency are hidden together
+  with the priority that follows from them
 
 == 1.2.0 2026-10-06
 

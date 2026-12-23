@@ -4,6 +4,10 @@ module RedmineIssueFieldVisibility
   # parent_issue_id doesn't make much sense
   HIDEABLE_CORE_FIELDS = Tracker::CORE_FIELDS - %w(done_ratio parent_issue_id)
 
+  # The priority follows from these fields of redmine_itil_priority, so they are
+  # hidden with it.
+  ITIL_PRIORITY_FIELDS = %w(impact_id urgency_id itil_priority_linked).freeze
+
   # Inside the block the issue readers of the core fields hidden for the
   # current user answer nil. Used while issue data is rendered for a user (API
   # responses, webhook payloads), not around Redmine's own calculations, which
@@ -47,7 +51,9 @@ module RedmineIssueFieldVisibility
         result &= list
       end
 
-      result || []
+      result ||= []
+      result |= ITIL_PRIORITY_FIELDS if result.include?('priority_id') && Redmine::Plugin.installed?(:redmine_itil_priority)
+      result
     else
       []
     end

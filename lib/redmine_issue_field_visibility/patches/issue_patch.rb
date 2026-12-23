@@ -6,7 +6,7 @@ module RedmineIssueFieldVisibility
       # hideable fields answer nil inside RedmineIssueFieldVisibility.hide_values.
       # Being prepended, they wrap the readers Rails generates after the plugin
       # is loaded as well as the ones Issue defines itself.
-      RedmineIssueFieldVisibility::HIDEABLE_CORE_FIELDS.each do |field|
+      def self.hide_values_of(field)
         readers = [field, "#{field}?"]
         readers << field.sub(/_id\z/, '') if field.end_with?('_id')
         readers.each do |reader|
@@ -15,6 +15,7 @@ module RedmineIssueFieldVisibility
           end
         end
       end
+      RedmineIssueFieldVisibility::HIDEABLE_CORE_FIELDS.each { |field| hide_values_of(field) }
 
       def disabled_core_fields
         (super + hidden_core_fields).tap do |fields|

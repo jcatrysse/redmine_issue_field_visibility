@@ -6,6 +6,8 @@ This plugin allows to hide certain core fields from specific roles.
 The fields you can hide are `assigned to`, `category`, `start date`, `due
 date`, `target version`, `estimated time`, `description` and `priority`.
 Hiding the estimated time also hides the total and remaining estimated time.
+Hiding the priority also hides the impact and the urgency of the
+redmine_itil_priority plugin, where it is installed.
 
 A hidden field is left out of the issue page and forms, the issue list
 (columns, filters, totals, CSV), the spent time list (columns, filters, CSV,

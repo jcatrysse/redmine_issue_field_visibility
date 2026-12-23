@@ -16,7 +16,7 @@ class PatchesPrependedTest < ActiveSupport::TestCase
               %i(disabled_core_fields total_estimated_hours estimated_remaining_hours webhook_payload
                  assigned_to assigned_to_id description estimated_hours start_date priority)],
     IssueQuery => [RedmineIssueFieldVisibility::Patches::IssueQueryPatch,
-                   [:initialize_available_filters, :available_columns, :sortable_columns, :statement, :sql_for_custom_field,
+                   [:add_available_filter, :available_columns, :sortable_columns, :statement, :sql_for_custom_field,
                     :sql_for_assigned_to_id_field, :sql_for_member_of_group_field,
                     :total_for_estimated_hours, :total_for_estimated_remaining_hours]],
     IssuesHelper => [RedmineIssueFieldVisibility::Patches::IssuesHelperPatch, %i(email_issue_attributes)],
