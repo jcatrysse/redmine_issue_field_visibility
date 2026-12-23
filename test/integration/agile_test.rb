@@ -21,6 +21,8 @@ if Redmine::Plugin.installed?(:redmine_agile)
         role.add_permission!(:view_agile_queries, :view_agile_charts, :view_backlog, :manage_backlog, :view_time_entries)
       end
       Issue.where.not(id: [1, 4]).delete_all
+      # the fixtures of redmine_agile stay in the database after its own tests
+      [AgileSprint, AgileData, AgileQuery].each(&:delete_all)
       Version.find(2).update_columns(sharing: 'system', effective_date: nil, status: 'open')
       Issue.where(id: [1, 4]).update_all(
         assigned_to_id: 3, category_id: 1, fixed_version_id: 2, start_date: '2031-05-17', due_date: '2031-06-18',
