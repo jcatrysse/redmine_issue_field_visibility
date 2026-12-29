@@ -31,7 +31,7 @@ class RedmineIssueFieldVisibilitySettingsControllerTest < Redmine::ControllerTes
     keys = Dir[File.join(root, '*.yml')].to_h do |file|
       [File.basename(file), YAML.load_file(file).values.first.keys.sort]
     end
-    assert_equal 4, keys.size
+    assert_equal 5, keys.size
     keys.each_value { |k| assert_equal keys['en.yml'], k }
   end
 end
