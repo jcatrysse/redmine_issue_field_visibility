@@ -8,6 +8,39 @@ module RedmineIssueFieldVisibility
   # hidden with it.
   ITIL_PRIORITY_FIELDS = %w(impact_id urgency_id itil_priority_linked).freeze
 
+  # The hidden fields of a user per project, remembered within one request:
+  # ActiveSupport::CurrentAttributes is reset by Rails around every request and
+  # job. The key is the memberships association of the user object at hand, so
+  # nothing is shared between users, or kept once the user is loaded again or
+  # reloaded; a change of the plugin settings starts anew.
+  class HiddenFieldsMemo < ActiveSupport::CurrentAttributes
+    attribute :settings, :fields, :memberships
+
+    def self.remember(user, project_id)
+      current = Setting.plugin_redmine_issue_field_visibility
+      unless fields && settings.equal?(current)
+        self.settings = current
+        self.fields = {}.compare_by_identity
+      end
+      by_project = (fields[user.association(:memberships)] ||= {})
+      by_project[project_id] ||= yield
+    end
+
+    # user.roles_for_project(project). From the second project on, the memberships
+    # of the user are loaded at once instead of one per project; the first is left
+    # to Redmine, as a mail asks many users about one project.
+    def self.roles_for(user, project)
+      self.memberships ||= {}.compare_by_identity
+      key = user.association(:memberships)
+      first = (memberships[key] ||= project.id)
+      return user.roles_for_project(project) if first == project.id || project.archived?
+
+      memberships[key] = user.memberships.preload(:roles).index_by(&:project_id) unless first.is_a?(Hash)
+      membership = memberships[key][project.id]
+      membership ? membership.roles.to_a : user.roles_for_project(project)
+    end
+  end
+
   # Inside the block the issue readers of the core fields hidden for the
   # current user answer nil. Used while issue data is rendered for a user (API
   # responses, webhook payloads), not around Redmine's own calculations, which
@@ -28,9 +61,9 @@ module RedmineIssueFieldVisibility
     return [] if user.admin?
     if (fields_by_role = Setting.plugin_redmine_issue_field_visibility['hiddenfields'])
       roles = if project
-        user.roles_for_project(project)
+        HiddenFieldsMemo.roles_for(user, project)
       else
-        user.memberships.map(&:roles).flatten.uniq
+        user.memberships.preload(:roles).map(&:roles).flatten.uniq
       end
 
       # get the list of hidden fields for each role

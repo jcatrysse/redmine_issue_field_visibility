@@ -24,6 +24,8 @@
   with the priority that follows from them
 * With redmine_agile installed, its boards, version planning, charts, sprint API
   and issue history pages treat a hidden field like the issue list does
+* The hidden fields of a user are decided once per project in a request, instead
+  of once per issue
 
 == 1.2.0 2026-10-06
 

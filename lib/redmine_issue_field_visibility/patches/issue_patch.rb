@@ -33,11 +33,19 @@ module RedmineIssueFieldVisibility
       # cache: the redmineup gem (redmineup_tags) sets up an alias_method chain
       # on it after this plugin is loaded, which recurses into a prepended
       # reload. A reload does not change the settings or the user's roles; a
-      # changed project gets its own cache entry.
+      # changed project gets its own cache entry. The issues of one project share
+      # the answer within a request, so the project is not loaded for each of them.
       def hidden_core_fields
         user = @user_for_hidden_core_fields || User.current
         @hidden_core_fields ||= {}
-        @hidden_core_fields[[user, project_id]] ||= RedmineIssueFieldVisibility::hidden_core_fields user, project
+        @hidden_core_fields[[user, project_id]] ||=
+          if project_id
+            RedmineIssueFieldVisibility::HiddenFieldsMemo.remember(user, project_id) do
+              RedmineIssueFieldVisibility.hidden_core_fields user, project
+            end
+          else
+            RedmineIssueFieldVisibility.hidden_core_fields user, project
+          end
       end
 
       def with_hidden_core_fields_for_user(user, &block)
