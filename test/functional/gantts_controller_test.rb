@@ -46,4 +46,34 @@ class RedmineIssueFieldVisibilityGanttsControllerTest < Redmine::ControllerTest
       assert_no_match /Priority/, text
     end
   end
+
+  def test_subject_should_leave_out_a_hidden_assignee_and_priority
+    with_settings(gravatar_enabled: '1') do
+      get :show, params: { project_id: 1 }
+      assert_select '#issue-1 img.gravatar'
+      assert_select '#issue-1 a.issue.priority-lowest'
+      hidden = { 'hiddenfields' => { '1' => { 'assigned_to_id' => '1', 'priority_id' => '1' } } }
+      with_settings('plugin_redmine_issue_field_visibility' => hidden) do
+        get :show, params: { project_id: 1 }
+        assert_select '#issue-1 a.issue'
+        assert_select '#issue-1 img.gravatar', 0
+        assert_select '#issue-1 a[class*=priority]', 0
+      end
+    end
+  end
+
+  # like an issue without a target version, listed before the versions
+  def test_issue_should_not_be_listed_below_a_hidden_version
+    Issue.find(1).update_columns(fixed_version_id: 3)
+    Issue.where(project_id: 1).where.not(id: 1).update_all(fixed_version_id: nil)
+    get :show, params: { project_id: 1 }
+    assert_select '#version-3'
+    hidden = { 'hiddenfields' => { '1' => { 'fixed_version_id' => '1' } } }
+    with_settings('plugin_redmine_issue_field_visibility' => hidden) do
+      get :show, params: { project_id: 1 }
+      assert_select '#issue-1'
+      assert_select '#version-3', 0
+      assert_equal 3, Issue.find(1).fixed_version_id
+    end
+  end
 end

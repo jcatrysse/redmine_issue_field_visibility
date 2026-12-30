@@ -12,9 +12,10 @@ redmine_itil_priority plugin, where it is installed.
 A hidden field is left out of the issue page and forms, the issue list
 (columns, filters, totals, CSV), the spent time list (columns, filters, CSV,
 report), the issue report of a project, the activity and the search results, the history, quotes, the issue PDF and
-Atom feed, the version page, issue mails (attributes, the
+Atom feed, the roadmap and the version page, the gantt chart (assignee, target
+version, tooltip), the page of a user (number of assigned issues), issue mails (attributes, the
 `X-Redmine-Issue-Assignee` header and the description), REST API responses and,
-on Redmine 7, webhook payloads (rendered for the webhook owner). In lists and exports over several
+on Redmine 7, webhook payloads (rendered for the webhook owner). In lists, exports and shared versions over several
 projects this is decided per issue, by the roles in its project, and the totals
 of estimated time count only issues whose estimated time is not hidden. A
 filter on a hidden field returns the issues it is hidden for only with "is

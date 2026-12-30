@@ -74,6 +74,11 @@ module RedmineIssueFieldVisibility
         @shown_total_estimated_hours[User.current.id] ||= shown.sum(:estimated_hours)
       end
 
+      # The priority, overdue and assignee classes of links and rows.
+      def css_classes(*args)
+        RedmineIssueFieldVisibility.hide_values { super }
+      end
+
       # Activity page and feed, search results.
       def event_description
         super unless hidden_core_field?('description')

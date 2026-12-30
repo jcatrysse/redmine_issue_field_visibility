@@ -12,9 +12,11 @@ class PatchesPrependedTest < ActiveSupport::TestCase
   PATCHES = {
     ApplicationController => [RedmineIssueFieldVisibility::Patches::ApplicationControllerPatch, %i(render_to_body)],
     Issue => [RedmineIssueFieldVisibility::Patches::IssuePatch,
-              [:event_description] +
+              [:css_classes, :event_description] +
               %i(disabled_core_fields total_estimated_hours estimated_remaining_hours webhook_payload
                  assigned_to assigned_to_id description estimated_hours start_date priority)],
+    FixedIssuesExtension => [RedmineIssueFieldVisibility::Patches::VersionPatch::FixedIssues,
+                             [:estimated_hours, :estimated_remaining_hours, :estimated_average, :issues_progress]],
     IssueQuery => [RedmineIssueFieldVisibility::Patches::IssueQueryPatch,
                    [:add_available_filter, :available_columns, :sortable_columns, :statement, :sql_for_custom_field,
                     :sql_for_assigned_to_id_field, :sql_for_member_of_group_field,
@@ -23,12 +25,16 @@ class PatchesPrependedTest < ActiveSupport::TestCase
     Journal => [RedmineIssueFieldVisibility::Patches::JournalPatch, %i(visible_details)],
     Mailer => [RedmineIssueFieldVisibility::Patches::MailerPatch, %i(issue_add issue_edit)],
     QueriesHelper => [RedmineIssueFieldVisibility::Patches::QueriesHelperPatch, [:column_content, :csv_content]],
+    Redmine::Helpers::Gantt => [RedmineIssueFieldVisibility::Patches::GanttPatch, [:project_issues, :html_subject_content]],
     Redmine::Helpers::TimeReport => [RedmineIssueFieldVisibility::Patches::TimeReportPatch, [:load_available_criteria]],
     ReportsController => [RedmineIssueFieldVisibility::Patches::ReportsControllerPatch, [:render_to_body, :issue_report_details_to_csv]],
     TimeEntryQuery => [RedmineIssueFieldVisibility::Patches::TimeEntryQueryPatch,
                        [:initialize_available_filters, :available_columns, :sortable_columns,
                         :sql_for_issue_category_id_field, :sql_for_issue_fixed_version_id_field]],
-    Version => [RedmineIssueFieldVisibility::Patches::VersionPatch, %i(estimated_hours estimated_remaining_hours visible_fixed_issues)],
+    UsersController => [RedmineIssueFieldVisibility::Patches::UsersControllerPatch, [:render_to_body]],
+    Version => [RedmineIssueFieldVisibility::Patches::VersionPatch, [:estimated_remaining_hours, :spent_hours, :visible_fixed_issues]],
+    VersionsController => [RedmineIssueFieldVisibility::Patches::VersionsControllerPatch, [:render_to_body]],
+    VersionsHelper => [RedmineIssueFieldVisibility::Patches::VersionsHelperPatch, [:render_issue_status_by, :version_to_text]],
   }
 
   if Redmine::Plugin.installed?(:redmine_agile)

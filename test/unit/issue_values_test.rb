@@ -70,6 +70,18 @@ class IssueValuesTest < ActiveSupport::TestCase
     end
   end
 
+  test "css classes leave out the priority, assignee and dates that are hidden" do
+    issue = Issue.find(1)
+    issue.update_columns(assigned_to_id: 2, due_date: 5.days.ago)
+    hideable = [/priority-/, /assigned-to-me/, /overdue/]
+    hideable.each { |name| assert_match name, issue.css_classes }
+    with_hidden_fields(%w(priority_id assigned_to_id due_date)) do
+      issue = Issue.find(1)
+      hideable.each { |name| assert_no_match name, issue.css_classes }
+      assert_match(/status-1/, issue.css_classes)
+    end
+  end
+
   test "reload accepts the arguments of ActiveRecord reload" do
     issue = Issue.find 1
     assert_equal issue, issue.reload(lock: true)
