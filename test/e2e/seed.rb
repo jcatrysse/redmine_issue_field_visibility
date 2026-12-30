@@ -75,6 +75,10 @@ Setting.cross_project_subtasks = 'system'
   end
 end
 
+[first, second].each do |prj|
+  Member.create!(principal: manager, project: prj, roles: [full]) unless Member.exists?(user_id: manager.id, project_id: prj.id)
+end
+
 leaver = User.find_by(login: 'leaver') || User.new(login: 'leaver', firstname: 'Leaver', lastname: 'E2E', mail: 'leaver@example.net')
 leaver.status = User::STATUS_LOCKED
 leaver.save!(validate: false)
