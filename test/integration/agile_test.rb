@@ -248,6 +248,8 @@ if Redmine::Plugin.installed?(:redmine_agile)
         assert_equal 1, top.call(chart.call)
       end
       with_hidden('start_date', 'due_date') { assert_operator size.call(chart.call), :<, 10 }
+      # a hidden version answers as one without issues, which has no period of its own
+      Version.find(2).update_columns(effective_date: 10.days.from_now.to_date)
       with_hidden('fixed_version_id') { assert_equal 0, top.call(chart.call) }
     end
 
@@ -262,6 +264,135 @@ if Redmine::Plugin.installed?(:redmine_agile)
       end
       with_hidden { assert_equal [12.5, 12.5], api.call }
       with_hidden('estimated_hours') { assert_equal [0.0, nil], api.call }
+    end
+
+    # From version 2.0 on
+    if 'RedmineAgile::IssueTimeline'.safe_constantize
+      def sprint_with_both_issues
+        sprint = AgileSprint.create!(name: 'Sprint', project_id: 1, sharing: 4, start_date: 9.days.ago.to_date, end_date: 5.days.from_now.to_date,
+                                     status: AgileSprint::ACTIVE)
+        Issue.where(id: [1, 4]).update_all(created_on: 12.days.ago, done_ratio: 0)
+        Journal.where(journalized_type: 'Issue', journalized_id: [1, 4]).delete_all
+        [1, 4].each { |id| Issue.find(id).agile_data.update!(agile_sprint_id: sprint.id) }
+        sprint
+      end
+
+      def change_as_admin(id, attributes)
+        # the category is one of project 1
+        Issue.where(id: 4).update_all(category_id: nil)
+        issue = Issue.find(id)
+        issue.init_journal(User.find(1))
+        issue.update!(attributes)
+      end
+
+      test "the timeline leaves out the hidden fields" do
+        Journal.where(journalized_type: 'Issue', journalized_id: [1, 4]).delete_all
+        [1, 4].each { |id| change_as_admin(id, assigned_to_id: 2, estimated_hours: 3, priority_id: 4) }
+        fields = { status_id: 'all', assigned_to_id: 'all', estimated_hours: 'all', priority_id: 'all' }
+        timeline = lambda do |options = {}|
+          get '/agile/issues_timeline.json', params: { issue_ids: [1, 4], fields: fields }.merge(options), headers: credentials('jsmith')
+          assert_response :success
+          response.parsed_body['issues_timeline']['issues'].index_by { |issue| issue['id'] }
+        end
+        with_hidden do
+          assert_equal 1, timeline.call[1]['events'].size
+          assert_equal 3.0, timeline.call[1]['final']['estimated_hours']
+          assert_includes timeline.call(mode: 'durations')[1]['by_assignee'].pluck('id'), 3
+          assert_equal [1, 1], timeline.call(count_only: 1).values_at(1, 4).pluck('events')
+        end
+        with_hidden 'assigned_to_id', 'estimated_hours', 'priority_id' do
+          issues = timeline.call
+          assert_empty issues[1]['events']
+          [issues[1]['initial'], issues[1]['final']].each do |state|
+            assert_equal [1, nil, nil, nil], state.values_at('status_id', 'assigned_to', 'estimated_hours', 'priority_id')
+          end
+          assert_equal 1, issues[4]['events'].size
+          assert_equal 3.0, issues[4]['final']['estimated_hours']
+          assert_equal [nil], timeline.call(mode: 'durations')[1]['by_assignee'].pluck('id')
+          assert_equal [0, 1], timeline.call(count_only: 1).values_at(1, 4).pluck('events')
+        end
+      end
+
+      test "the timeline follows the user it is made for" do
+        change_as_admin(1, assigned_to_id: 2)
+        User.current = User.find(1)
+        final = -> { RedmineAgile::IssueTimeline.new(user: User.find(2), issue_ids: [1]).call[:issues].first[:final][:assigned_to] }
+        with_hidden { assert_equal 2, final.call[:id] }
+        with_hidden('assigned_to_id') { assert_nil final.call }
+      end
+
+      test "the sprint page leaves out the hidden values" do
+        sprint = sprint_with_both_issues
+        [1, 4].each { |id| change_as_admin(id, estimated_hours: 7 + id) }
+        log_user('jsmith', 'jsmith')
+        page = lambda do |options = {}|
+          get "/projects/ecookbook/agile_sprints/#{sprint.id}", params: options
+          assert_response :success
+        end
+        with_hidden do
+          page.call(status_by: 'assigned_to')
+          assert_select 'table.related-issues td.assigned_to [title*="Dave Lopper"]', 2
+          assert_select 'fieldset.time-tracking td.total-hours', text: /\A19:00/
+          assert_select '#sprint_history .sprint-history-list li', text: /Estimated time/, count: 2
+          assert_select '#status_by td a', text: 'Dave Lopper'
+          assert_select '#status_by .progress', 1
+          assert_select '#status_by', text: %r{0/2}
+          page.call(state_unit: 'hours')
+          assert_select '#sprint_result td.total-hours', text: /\A25:00/
+        end
+        with_hidden 'assigned_to_id', 'estimated_hours' do
+          page.call(status_by: 'assigned_to')
+          assert_select 'table.related-issues td.assigned_to [title*="Dave Lopper"]', 1
+          assert_select 'fieldset.time-tracking td.total-hours', text: /\A11:00/
+          assert_select '#sprint_history .sprint-history-list li', text: /Estimated time/, count: 1
+          assert_select '#status_by', text: %r{0/1}
+          page.call(state_unit: 'hours')
+          assert_select '#sprint_result td.total-hours', text: /25:00/, count: 0
+          assert_select '#sprint_result td.total-hours', text: /\A12:30/
+        end
+      end
+
+      test "the sprint charts in hours count only the shown estimated time" do
+        sprint = sprint_with_both_issues
+        Issue.where(id: 4).update_all(estimated_hours: 3)
+        log_user('jsmith', 'jsmith')
+        top = lambda do |options|
+          get '/agile/charts/render_chart', params: { project_id: 'ecookbook', chart_unit: 'hours' }.merge(options)
+          assert_response :success
+          response.parsed_body['datasets'].flat_map { |dataset| dataset['values'] || dataset['data'] }.flatten.compact.max
+        end
+        charts = {
+          { chart: 'burndown_chart', sprint_id: sprint.id } => [15.5, 3.0],
+          { chart: 'sprints_velocity', set_filter: 1 } => [15.5, 3.0],
+          { chart: 'scope_burndown', set_filter: 1, project_id: nil } => [15.5, 3.0]
+        }
+        charts.each do |options, (all, shown)|
+          with_hidden { assert_equal all, top.call(options), options.to_s }
+          with_hidden('estimated_hours') { assert_equal shown, top.call(options), options.to_s }
+        end
+      end
+
+      test "the list of sprints does not search by a hidden assignee" do
+        Issue.where(id: 4).update_all(assigned_to_id: nil)
+        sprint = sprint_with_both_issues
+        log_user('jsmith', 'jsmith')
+        { 'assigned_to_id' => '3', 'member_of_group' => '10' }.each do |filter, value|
+          User.find(3).groups << Group.find(10) if filter == 'member_of_group'
+          rows = lambda do
+            get '/projects/ecookbook/agile_sprints', params: { set_filter: 1, f: [filter], op: { filter => '=' }, v: { filter => [value] } }
+            assert_response :success
+            css_select("#sprint-#{sprint.id}").size
+          end
+          with_hidden { assert_equal 1, rows.call, filter }
+          with_hidden('assigned_to_id') do
+            User.current = User.find(2)
+            sql = AgileSprintQuery.new(name: '_', project: Project.find(1)).public_send("sql_for_#{filter}_field", filter, '=', [value])
+            assert_equal [], AgileSprint.where(sql).ids, filter
+            offered = AgileSprintQuery.new(name: '_', project: Project.find(1)).available_filters
+            assert_not offered.key?(filter)
+          end
+        end
+      end
     end
   end
 end

@@ -24,6 +24,8 @@
   with the priority that follows from them
 * With redmine_agile installed, its boards, version planning, charts, sprint API
   and issue history pages treat a hidden field like the issue list does
+* The same for the sprint pages, the charts over sprints, the list of sprints and
+  the issue timeline of redmine_agile 2.0
 * A version shared between projects follows the roles in the project of each
   issue: the roadmap, the version page with its totals, progress, "Issues by" and
   text export, and the version API leave out the hidden fields, and the issues

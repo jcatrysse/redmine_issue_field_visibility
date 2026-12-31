@@ -77,6 +77,80 @@ module RedmineIssueFieldVisibility
         end
       end
 
+      # The history of the issues as the timeline and the sprint charts read it: a
+      # hidden field has no value and no changes. Returns a copy if there is
+      # anything to leave out.
+      def self.without_hidden_values(history, user = User.current)
+        issues = Issue.where(id: history.state_at_start.keys)
+        fields = history.state_at_start.values.first.to_h.keys & RedmineIssueFieldVisibility::HIDEABLE_CORE_FIELDS
+        hidden = fields.each_with_object({}) do |field, ids|
+          shown = RedmineIssueFieldVisibility.without_hidden_issues(issues, field, user)
+          ids[field] = (history.state_at_start.keys - shown.ids).to_set unless shown.equal?(issues)
+        end
+        return history if hidden.empty?
+
+        hidden_for = ->(id) { hidden.filter_map { |field, ids| field if ids.include?(id) } }
+        history.dup.tap do |copy|
+          copy.state_at_start = history.state_at_start.to_h { |id, state| [id, state.merge(hidden_for.call(id).index_with(nil))] }
+          copy.changes = history.changes.filter_map do |change|
+            shown = change.fields.except(*hidden_for.call(change.issue_id))
+            change.dup.tap { |shown_change| shown_change.fields = shown } if shown.any?
+          end
+        end
+      end
+
+      module Timeline
+        private
+
+        def load_history(*)
+          history = super
+          history && AgilePatch.without_hidden_values(history, @user)
+        end
+      end
+
+      # The charts and the state of a sprint count in hours by this history.
+      module SprintMembership
+        def initialize(data, **)
+          super(AgilePatch.without_hidden_values(data), **)
+        end
+      end
+
+      module SprintHistory
+        private
+
+        def issue_details(ids)
+          issues = Issue.where(id: ids)
+          shown = RedmineIssueFieldVisibility.without_hidden_issues(issues, 'estimated_hours')
+          return super if shown.equal?(issues)
+
+          super.where.not(journal_details: { prop_key: 'estimated_hours' }, journalized_id: ids - shown.ids)
+        end
+      end
+
+      # The list of sprints can be filtered by the assignee of their issues.
+      module SprintQuery
+        def add_available_filter(field, *)
+          super unless IssueQueryPatch::FILTERS[field] == 'assigned_to_id' &&
+                       RedmineIssueFieldVisibility.hidden_core_fields(User.current, project).include?('assigned_to_id')
+        end
+
+        def sql_for_sprint_issues(condition, **)
+          visible = RedmineIssueFieldVisibility.visibility_by_project_condition('assigned_to_id')
+          super(visible ? "(#{condition}) AND #{visible}" : condition, **)
+        end
+      end
+
+      # "Issues by" on the sprint page, like VersionsHelperPatch.
+      module SprintsHelper
+        def render_sprint_issues_by(sprint, criteria)
+          field = "#{criteria}_id"
+          return super unless RedmineIssueFieldVisibility::HIDEABLE_CORE_FIELDS.include?(field)
+
+          shown = RedmineIssueFieldVisibility.without_hidden_issues(sprint.issues, field)
+          super(sprint.clone.tap { |copy| copy.define_singleton_method(:issues) { shown } }, criteria)
+        end
+      end
+
       module ChartsController
         private
 
@@ -85,7 +159,10 @@ module RedmineIssueFieldVisibility
             @issues = RedmineIssueFieldVisibility.without_hidden_issues(@issues, 'fixed_version_id')
             options = options.merge(shown_version_dates)
           end
-          @issues = RedmineIssueFieldVisibility.without_hidden_issues(@issues, 'estimated_hours') if options[:chart_unit] == 'hours'
+          # the charts over sprints have a list of sprints here, see SprintMembership
+          if options[:chart_unit] == 'hours' && !@issues.is_a?(Array)
+            @issues = RedmineIssueFieldVisibility.without_hidden_issues(@issues, 'estimated_hours')
+          end
           super
         end
 
@@ -107,6 +184,15 @@ module RedmineIssueFieldVisibility
         # Sums the estimated time of the issues in the action.
         def show
           RedmineIssueFieldVisibility.hide_values { super }
+        end
+
+        private
+
+        def sprint_overview
+          super
+          issues = @agile_sprint.issues.visible
+          shown = RedmineIssueFieldVisibility.without_hidden_issues(issues, 'estimated_hours')
+          @estimated_hours = shown.sum(:estimated_hours).to_f unless shown.equal?(issues)
         end
       end
 
@@ -131,11 +217,16 @@ module RedmineIssueFieldVisibility
         'AgileVersionsQuery' => [PlanningQuery, VersionsQuery],
         'AgileSprintsQuery' => [PlanningQuery],
         'AgileStatusesCollector' => [StatusesCollector],
+        'AgileSprintQuery' => [SprintQuery],
+        'AgileSprintHistory' => [SprintHistory],
+        'RedmineAgile::IssueTimeline' => [Timeline],
+        'RedmineAgile::EffectiveSprintMembership' => [SprintMembership],
         'AgileBoardsHelper' => [BoardsHelper],
+        'AgileSprintsHelper' => [SprintsHelper],
         'AgileBoardsController' => [Rendering],
         'AgileVersionsController' => [Rendering],
         'AgileChartsController' => [Rendering, ChartsController],
-        'AgileSprintsController' => [SprintsController],
+        'AgileSprintsController' => [Rendering, SprintsController],
         'AgileJournalDetailsController' => [Rendering, JournalDetailsController]
       }.freeze
 
