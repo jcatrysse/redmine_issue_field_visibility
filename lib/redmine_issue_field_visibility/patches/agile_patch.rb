@@ -123,7 +123,7 @@ module RedmineIssueFieldVisibility
           shown = RedmineIssueFieldVisibility.without_hidden_issues(issues, 'estimated_hours')
           return super if shown.equal?(issues)
 
-          super.where.not(journal_details: { prop_key: 'estimated_hours' }, journalized_id: ids - shown.ids)
+          super.where("#{JournalDetail.table_name}.prop_key <> 'estimated_hours' OR #{Journal.table_name}.journalized_id IN (?)", shown.ids)
         end
       end
 
