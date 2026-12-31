@@ -94,6 +94,21 @@ if Redmine::Plugin.installed?(:redmine_agile)
       end
     end
 
+    test "a planning query looks for the columns of the hidden fields once" do
+      %w(AgileVersionsQuery AgileSprintsQuery).filter_map(&:safe_constantize).each do |klass|
+        with_hidden(*FIELDS) do
+          planning_query = klass.new(name: '_', project: Project.find(1))
+          columns = planning_query.available_columns.map(&:name)
+          assert_includes columns, :author, klass.name
+          assert_empty columns.map(&:to_s) & COLUMNS, klass.name
+          looked = 0
+          planning_query.define_singleton_method(:hidden_core_fields) { (looked += 1) && super() }
+          assert_equal columns, planning_query.available_columns.map(&:name), klass.name
+          assert_equal 0, looked, klass.name
+        end
+      end
+    end
+
     test "the swimlanes, counts and totals leave out the hidden values" do
       totals = lambda do |options = {}|
         agile_query = query({ group_by: 'assigned_to' }.merge(options))

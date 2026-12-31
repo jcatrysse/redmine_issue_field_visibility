@@ -40,7 +40,7 @@ module RedmineIssueFieldVisibility
       # The planning queries define their columns themselves.
       module PlanningQuery
         def available_columns
-          super.delete_if do |column|
+          @available_columns ||= super.delete_if do |column|
             hidden_core_fields.include?(column.name.to_s) || hidden_core_fields.include?("#{column.name}_id")
           end
         end
