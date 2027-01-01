@@ -3,3 +3,4 @@ nl:
   label_field: Veld
   issue_field_visibility_info: Selecteer per rol welke velden verborgen moeten worden.
   issue_field_visibility_no_roles: Maak eerst rollen aan voordat u deze plugin gebruikt.
+  issue_field_visibility_hours_incomplete: "De uren zijn onvolledig: de geschatte tijd van sommige issues is voor u verborgen."

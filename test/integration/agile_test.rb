@@ -372,6 +372,152 @@ if Redmine::Plugin.installed?(:redmine_agile)
         end
       end
 
+      NOTE = 'The hours are incomplete: the estimated time of some issues is hidden from you.'
+
+      def units
+        css_select('#chart_unit option, #sprint_state_unit option').pluck('value').tally
+      end
+
+      # The user sees the estimated time in the subprojects, as a non member.
+      def only_the_project_itself
+        Project.find(1).descendants.update_all(status: Project::STATUS_ARCHIVED)
+      end
+
+      test "hours are no unit to choose for who sees no estimated time in the project" do
+        only_the_project_itself
+        sprint = sprint_with_both_issues
+        Issue.where(id: 4).update_all(project_id: 1)
+        Version.find(2).update_columns(project_id: 1)
+        log_user('jsmith', 'jsmith')
+        saved = AgileChartsQuery.create!(name: 'Saved', project_id: 1, user_id: 2, chart: 'burndown_chart', chart_unit: 'hours')
+        board = { set_filter: 1, sprint_id: sprint.id, sprints_enabled: 1, chart_unit: 'hours', default_chart: 'burndown_chart' }
+        pages = {
+          "/projects/ecookbook/agile_sprints/#{sprint.id}" => { chart_unit: 'hours', state_unit: 'hours' },
+          '/projects/ecookbook/agile/charts' => { set_filter: 1, chart: 'velocity_chart', chart_unit: 'hours' },
+          "/projects/ecookbook/agile/charts?query_id=#{saved.id}" => {},
+          '/projects/ecookbook/agile/board' => board,
+          '/versions/2' => { chart: 'burndown_chart', chart_unit: 'hours' }
+        }
+        pages.each do |path, options|
+          with_hidden do
+            get path, params: options
+            assert_response :success
+            assert_includes units.keys, 'hours', path
+          end
+          with_hidden 'estimated_hours' do
+            get path, params: options
+            assert_response :success
+            assert_includes units.keys, 'issues', path
+            assert_not_includes units.keys, 'hours', path
+            assert_select '#sprint_result td.total-hours', text: '2' if path.include?('agile_sprints')
+          end
+        end
+      end
+
+      test "the issues of a sprint or version decide whether hours are a unit, not the project of the page" do
+        sprint = sprint_with_both_issues
+        sprint.update_columns(project_id: 2)
+        Issue.where(id: 4).update_all(project_id: 1)
+        Version.find(2).update_columns(project_id: 2)
+        log_user('jsmith', 'jsmith')
+        ["/projects/2/agile_sprints/#{sprint.id}", '/versions/2'].each do |path|
+          { [] => true, ['estimated_hours'] => false }.each do |fields, offered|
+            with_hidden(*fields) do
+              get path, params: { chart: 'burndown_chart' }
+              assert_response :success
+              assert_equal offered, units.key?('hours'), path
+            end
+          end
+        end
+        # without issues it is the project
+        [1, 4].each { |id| Issue.find(id).agile_data.update!(agile_sprint_id: nil) }
+        sprint.update_columns(project_id: 2, start_date: 9.days.from_now.to_date, end_date: 12.days.from_now.to_date)
+        with_hidden('estimated_hours') do
+          get '/projects/2/agile/charts', params: { set_filter: 1 }
+          assert units.key?('hours')
+        end
+      end
+
+      test "a chart in hours counts issues for who sees no estimated time in the project" do
+        only_the_project_itself
+        sprint = sprint_with_both_issues
+        Issue.where(id: 4).update_all(project_id: 1, estimated_hours: 3)
+        Version.find(2).update_columns(project_id: 1)
+        log_user('jsmith', 'jsmith')
+        saved = AgileChartsQuery.create!(name: 'Saved', project_id: 1, user_id: 2, chart: 'sprints_velocity', chart_unit: 'hours')
+        chart = lambda do |options|
+          get '/agile/charts/render_chart', params: { project_id: 'ecookbook', chart_unit: 'hours' }.merge(options)
+          assert_response :success
+          data = response.parsed_body
+          assert_not_includes data['summary_html'], NOTE
+          [data['chart_unit'], data['datasets'].flat_map { |dataset| dataset['values'] || dataset['data'] }.flatten.compact.max]
+        end
+        [{ chart: 'burndown_chart', sprint_id: sprint.id }, { chart: 'sprints_velocity', set_filter: 1 }, { chart: 'scope_burndown', set_filter: 1 },
+         { query_id: saved.id, chart_unit: nil }, { version_id: 2, chart: 'burnup_chart' }].each do |options|
+          with_hidden { assert_equal ['hours', 15.5], chart.call(options), options.to_s }
+          with_hidden('estimated_hours') { assert_equal ['issues', 2], chart.call(options), options.to_s }
+        end
+      end
+
+      test "the board counts its progress and velocity in issues for who sees no estimated time" do
+        only_the_project_itself
+        Issue.where(id: 4).update_all(project_id: 1, status_id: 5, estimated_hours: 3)
+        totals = lambda do
+          agile_query = query(project: Project.find(1), sprints_enabled: '1', chart_unit: 'hours')
+          agile_query.options[:chart] = 'burndown_chart'
+          [:percent_done, :velocity].map { |name| agile_query.total_for(QueryColumn.new(name), Issue.where(id: [1, 4])).to_f.round(1) }
+        end
+        with_hidden { assert_equal [19.4, 3.0], totals.call }
+        with_hidden('estimated_hours') { assert_equal [50.0, 1.0], totals.call }
+      end
+
+      test "a total in hours tells that it is incomplete" do
+        sprint = sprint_with_both_issues
+        Issue.where(id: 4).update_all(estimated_hours: 3)
+        log_user('jsmith', 'jsmith')
+        page = "/projects/ecookbook/agile_sprints/#{sprint.id}"
+        shows = lambda do |notes, hours|
+          get page, params: { state_unit: 'hours' }
+          assert_select '#status_by p em.info', text: NOTE, count: notes
+          assert_select '#sprint_result th', text: NOTE, count: notes
+          assert_select 'fieldset.time-tracking td.total-hours', text: hours
+          assert_equal 2, units['hours']
+          post "#{page}/status_by.js", params: { status_by: 'assigned_to' }, xhr: true
+          assert_equal notes, response.body.scan(NOTE).size
+          get '/agile/board', params: { set_filter: 1, sprints_enabled: 0, t: ['hours'] }
+          assert_select 'p.query-totals', text: NOTE, count: notes
+          [{ chart: 'burndown_chart', sprint_id: sprint.id }, { chart: 'sprints_velocity', set_filter: 1 },
+           { chart: 'scope_burndown', set_filter: 1, project_id: nil }, { chart: 'burnup_chart', set_filter: 1, project_id: nil }].each do |options|
+            [['hours', notes], ['issues', 0]].each do |unit, count|
+              get '/agile/charts/render_chart', params: { project_id: 'ecookbook', chart_unit: unit }.merge(options)
+              assert_response :success
+              assert_equal count, response.parsed_body['summary_html'].scan(NOTE).size, "#{options} #{unit}"
+            end
+          end
+        end
+        with_hidden { shows.call(0, /\A15:30/) }
+        with_hidden('estimated_hours') { shows.call(1, /\A3:00/) }
+        # nothing of this sprint is hidden
+        Issue.where(id: 1).update_all(project_id: 2)
+        with_hidden('estimated_hours') { shows.call(0, /\A15:30/) }
+      end
+
+      if Redmine::Plugin.installed?(:redmine_view_issue_description)
+        test "the hours of a sprint leave out an issue that the user may not open" do
+          sprint = sprint_with_both_issues
+          Issue.where(id: 4).update_all(estimated_hours: 3)
+          Issue.where(id: 1).update_all(assigned_to_id: 3, project_id: 2, estimated_hours: 2)
+          Issue.where(id: 4).update_all(assigned_to_id: 2)
+          Role.find(2).remove_permission!(:view_issue_description)
+          log_user('jsmith', 'jsmith')
+          with_hidden 'estimated_hours' do
+            get "/projects/ecookbook/agile_sprints/#{sprint.id}"
+            assert_response :success
+            assert_select 'fieldset.time-tracking td.total-hours', text: /\A3:00/
+          end
+        end
+      end
+
       test "the list of sprints does not search by a hidden assignee" do
         Issue.where(id: 4).update_all(assigned_to_id: nil)
         sprint = sprint_with_both_issues

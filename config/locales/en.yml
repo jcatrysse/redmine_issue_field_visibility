@@ -2,3 +2,4 @@ en:
   label_field: Field
   issue_field_visibility_info: Select which fields to hide for each role.
   issue_field_visibility_no_roles: Set up some roles before using this plugin.
+  issue_field_visibility_hours_incomplete: "The hours are incomplete: the estimated time of some issues is hidden from you."

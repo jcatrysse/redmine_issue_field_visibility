@@ -2,3 +2,4 @@ es:
   label_field: Campo
   issue_field_visibility_info: Seleccione qué campos quiere ocultar a cada perfil.
   issue_field_visibility_no_roles: Cree perfiles antes de usar este plugin.
+  issue_field_visibility_hours_incomplete: "Las horas están incompletas: el tiempo estimado de algunas peticiones está oculto para usted."
